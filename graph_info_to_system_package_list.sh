@@ -44,6 +44,7 @@ show_help() {
   echo
   echo "Options:"
   echo "  --array       Print packages as JSON-like lists instead of install commands."
+  echo "  --list        Print packages as bullet points."
   echo "  --help        Show this help message and exit."
   echo
   echo "Example:"
@@ -56,21 +57,23 @@ if [[ "$1" == "--help" ]]; then
   show_help
 fi
 
-if [[ -n "$1" ]] && [[ "$1" != "--array" ]]; then
-  echo -e "${YELLOW}⚠️  Unknown option: $1${RESET}"
-  show_help
-fi
-
-# Check for --array option
 ARRAY_MODE=0
+LIST_MODE=0
 if [[ "$1" == "--array" ]]; then
   ARRAY_MODE=1
+elif [[ "$1" == "--list" ]]; then
+  LIST_MODE=1
+elif [[ -n "$1" ]]; then
+  echo -e "${YELLOW}⚠️  Unknown option: $1${RESET}"
+  show_help
 fi
 
 # Short description
 echo -e "${ITALIC}This script reads system_requires from Conan graph JSON and suggests commands to install packages.${RESET}"
 if [[ $ARRAY_MODE -eq 1 ]]; then
   echo -e "${ITALIC}Running in ${YELLOW}--array${RESET}${ITALIC} mode: packages will be printed as JSON-like lists.${RESET}"
+elif [[ $LIST_MODE -eq 1 ]]; then
+echo -e "${ITALIC}Running in ${YELLOW}--list${RESET}${ITALIC} mode: packages will be printed as bullet points.${RESET}"
 fi
 echo
 
@@ -95,16 +98,24 @@ done
 
 # Iterate over package managers
 for pkg_mgr in "${!PACKAGES_BY_PM[@]}"; do
-  if [[ $ARRAY_MODE -eq 1 ]]; then
-	  # Deduplicate packages and join as JSON-like list with spaces
+	# Deduplicate packages
 	  packages=$(echo "${PACKAGES_BY_PM[$pkg_mgr]}" \
            | tr ' ' '\n' \
            | sort -u \
-           | grep -v '^$' \
-           | paste -sd "," -)
+	   | grep -v '^$')
 
-	  echo -e "${GREEN}${pkg_mgr}:${RESET} [${packages}]"
+  if [[ $ARRAY_MODE -eq 1 ]]; then
+	  # JSON-like array
+	  packages_formatted="[ $(echo "$packages" | paste -sd "," - | sed 's/,/, /g') ]"
+	  echo -e "${GREEN}${pkg_mgr}:${RESET} ${packages_formatted}"
+  elif [[ $LIST_MODE -eq 1 ]]; then
+	  # Bullet list
+	  echo -e "${GREEN}${pkg_mgr}:${RESET}"
+	  for pkg in $packages; do
+	      echo "🔹 $pkg"
+          done
   else
+    # Default: generate install commands
     if [[ -n "${PKG_CMD[$pkg_mgr]}" ]]; then
       echo -e "📥 ${GREEN}Using ${pkg_mgr}:${RESET}"
     else
